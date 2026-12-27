@@ -1,0 +1,173 @@
+<svg width="1200" height="420" viewBox="0 0 1200 420" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Mimi — Babá Eletrônica Web P2P e Open Source">
+  <defs>
+    <linearGradient id="bgSky" x1="0" y1="0" x2="1200" y2="420" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#120D29" />
+      <stop offset="55%" stop-color="#1E1742" />
+      <stop offset="100%" stop-color="#241D52" />
+    </linearGradient>
+
+    <radialGradient id="moonHalo" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(260 205) rotate(90) scale(165 165)">
+      <stop offset="0%" stop-color="#F9CE8C" stop-opacity="0.28" />
+      <stop offset="48%" stop-color="#7C5CFF" stop-opacity="0.16" />
+      <stop offset="100%" stop-color="#120D29" stop-opacity="0" />
+    </radialGradient>
+
+    <radialGradient id="rightGlow" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(1030 95) rotate(90) scale(210 280)">
+      <stop offset="0%" stop-color="#7C5CFF" stop-opacity="0.20" />
+      <stop offset="100%" stop-color="#120D29" stop-opacity="0" />
+    </radialGradient>
+
+    <linearGradient id="moonGrad" x1="190" y1="100" x2="335" y2="305" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFF2DC" />
+      <stop offset="45%" stop-color="#F9CE8C" />
+      <stop offset="80%" stop-color="#F5A67E" />
+      <stop offset="100%" stop-color="#B9A6FF" />
+    </linearGradient>
+
+    <linearGradient id="vuLine" x1="430" y1="0" x2="960" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#7C5CFF" />
+      <stop offset="55%" stop-color="#F5A67E" />
+      <stop offset="100%" stop-color="#F9CE8C" />
+    </linearGradient>
+
+    <clipPath id="cardClip">
+      <rect width="1200" height="420" rx="28" />
+    </clipPath>
+  </defs>
+
+  <g clip-path="url(#cardClip)">
+    <!-- Fundo noturno -->
+    <rect width="1200" height="420" rx="28" fill="url(#bgSky)" />
+    <rect width="1200" height="420" fill="url(#rightGlow)" />
+
+    <!-- Céu estrelado discreto -->
+    <g opacity="0.8">
+      <circle cx="96" cy="76" r="2.2" fill="#F9CE8C" fill-opacity="0.7" />
+      <circle cx="164" cy="128" r="1.4" fill="#EDE9FF" fill-opacity="0.5" />
+      <circle cx="388" cy="74" r="2" fill="#F9CE8C" fill-opacity="0.65" />
+      <circle cx="430" cy="112" r="1.3" fill="#EDE9FF" fill-opacity="0.45" />
+      <circle cx="122" cy="316" r="1.8" fill="#F5A67E" fill-opacity="0.55" />
+      <circle cx="372" cy="336" r="1.5" fill="#EDE9FF" fill-opacity="0.45" />
+      <circle cx="972" cy="68" r="2.4" fill="#F9CE8C" fill-opacity="0.75" />
+      <circle cx="1054" cy="118" r="1.5" fill="#EDE9FF" fill-opacity="0.55" />
+      <circle cx="1116" cy="78" r="1.8" fill="#F5A67E" fill-opacity="0.6" />
+      <circle cx="1090" cy="322" r="2.2" fill="#F9CE8C" fill-opacity="0.55" />
+      <circle cx="1018" cy="356" r="1.4" fill="#EDE9FF" fill-opacity="0.4" />
+      <circle cx="888" cy="348" r="1.6" fill="#7BA7FF" fill-opacity="0.5" />
+    </g>
+
+    <!-- Brilho sutil da lua -->
+    <circle cx="260" cy="205" r="165" fill="url(#moonHalo)" />
+
+    <!-- Ícone oficial Lua + olhinho fechado -->
+    <g transform="translate(152 96) scale(3.4)">
+      <circle cx="49" cy="15" r="1.7" fill="#F9CE8C" />
+      <circle cx="54" cy="24" r="1.1" fill="#EDE9FF" fill-opacity="0.85" />
+      <circle cx="44" cy="9" r="0.9" fill="#EDE9FF" fill-opacity="0.6" />
+      <path
+        d="M40.5 11.5C27.5 11.5 17 22 17 35C17 48 27.5 56.5 40.5 56.5C44.8 56.5 48.8 55.3 52.2 53.2C41.8 51.8 33.8 43 33.8 32.2C33.8 22.8 39.9 14.9 48.4 12.1C45.9 11.7 43.2 11.5 40.5 11.5Z"
+        fill="url(#moonGrad)"
+      />
+      <path
+        d="M22.5 32.5C24.2 35.1 27.3 35.3 29.2 32.8"
+        stroke="#1C153D"
+        stroke-width="2.4"
+        stroke-linecap="round"
+      />
+      <ellipse cx="23.5" cy="38.8" rx="2.6" ry="1.6" fill="#E85D88" fill-opacity="0.45" />
+      <path
+        d="M27.8 39.5C29.1 40.6 30.8 40.5 31.8 39.4"
+        stroke="#1C153D"
+        stroke-width="1.8"
+        stroke-linecap="round"
+      />
+    </g>
+
+    <!-- Wordmark e subtítulo -->
+    <text
+      x="430"
+      y="188"
+      fill="#F8F7FC"
+      font-family="ui-rounded, 'SF Pro Rounded', 'Nunito', 'Quicksand', system-ui, -apple-system, sans-serif"
+      font-size="112"
+      font-weight="800"
+      letter-spacing="-3"
+    >
+      mimi
+    </text>
+
+    <!-- Traço assinatura (gradiente VU Meter) -->
+    <rect x="434" y="210" width="136" height="6" rx="3" fill="url(#vuLine)" />
+
+    <text
+      x="434"
+      y="256"
+      fill="#EDE9FF"
+      font-family="ui-rounded, 'SF Pro Rounded', 'Nunito', system-ui, -apple-system, sans-serif"
+      font-size="28"
+      font-weight="700"
+    >
+      Babá Eletrônica Web · P2P &amp; Open Source
+    </text>
+
+    <text
+      x="434"
+      y="292"
+      fill="#B3ACD1"
+      font-family="ui-rounded, 'SF Pro Rounded', 'Nunito', system-ui, -apple-system, sans-serif"
+      font-size="20"
+      font-weight="600"
+    >
+      Transforme aparelhos antigos em uma babá eletrônica privada no seu Wi-Fi.
+    </text>
+
+    <!-- Pílulas de destaque -->
+    <g transform="translate(434 326)">
+      <rect width="194" height="38" rx="19" fill="#261E4F" stroke="#7B73A0" stroke-opacity="0.35" />
+      <circle cx="20" cy="19" r="5" fill="#7BA7FF" />
+      <text
+        x="34"
+        y="24"
+        fill="#F8F7FC"
+        font-family="ui-rounded, 'SF Pro Rounded', 'Nunito', system-ui, -apple-system, sans-serif"
+        font-size="14"
+        font-weight="700"
+      >
+        100% P2P no Wi-Fi
+      </text>
+    </g>
+
+    <g transform="translate(642 326)">
+      <rect width="206" height="38" rx="19" fill="#261E4F" stroke="#7B73A0" stroke-opacity="0.35" />
+      <circle cx="20" cy="19" r="5" fill="#F9CE8C" />
+      <text
+        x="34"
+        y="24"
+        fill="#F8F7FC"
+        font-family="ui-rounded, 'SF Pro Rounded', 'Nunito', system-ui, -apple-system, sans-serif"
+        font-size="14"
+        font-weight="700"
+      >
+        iOS · Android · Desktop
+      </text>
+    </g>
+
+    <g transform="translate(862 326)">
+      <rect width="194" height="38" rx="19" fill="#261E4F" stroke="#7B73A0" stroke-opacity="0.35" />
+      <circle cx="20" cy="19" r="5" fill="#F5A67E" />
+      <text
+        x="34"
+        y="24"
+        fill="#F8F7FC"
+        font-family="ui-rounded, 'SF Pro Rounded', 'Nunito', system-ui, -apple-system, sans-serif"
+        font-size="14"
+        font-weight="700"
+      >
+        Modo Noturno OLED
+      </text>
+    </g>
+
+    <!-- Borda sutil -->
+    <rect x="1" y="1" width="1198" height="418" rx="27" stroke="#B8AEE6" stroke-opacity="0.18" stroke-width="2" />
+  </g>
+</svg>
