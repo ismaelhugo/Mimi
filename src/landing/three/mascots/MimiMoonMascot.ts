@@ -57,6 +57,8 @@ export class MimiMoonMascot {
   private readonly creamColor = new THREE.Color(MIMI_PALETTE.accentCream);
 
   private disposed = false;
+  private waitingForGlb = false;
+  private glbReveal = 1;
 
   constructor(options: MascotAssetOptions = {}) {
     this.group.name = 'MimiMoonMascot';
@@ -236,6 +238,11 @@ export class MimiMoonMascot {
     this.innerRig.add(this.sleepSparkles);
 
     if (options.glbUrl) {
+      // Hide procedural placeholder while the real `.glb` loads so users never see a mesh swap
+      this.placeholderRoot.visible = false;
+      this.waitingForGlb = true;
+      this.glbReveal = 0;
+      this.glbRoot.scale.setScalar(0.001);
       void this.loadGlb(options.glbUrl, options.onModelLoaded);
     }
   }
@@ -285,9 +292,13 @@ export class MimiMoonMascot {
 
       this.glbRoot.add(model);
       this.placeholderRoot.visible = false;
+      this.waitingForGlb = false;
+      this.glbReveal = 0.01;
       onLoaded?.();
     } catch {
-      // Keep procedural placeholder intact if `.glb` fails to load
+      // Fallback to procedural placeholder only if `.glb` fails to load
+      this.waitingForGlb = false;
+      this.glbReveal = 1;
       this.placeholderRoot.visible = true;
     }
   }
@@ -332,9 +343,15 @@ export class MimiMoonMascot {
       tiltZ + wiggleZ,
     );
 
-    // Subtle breathing scale
+    // Subtle breathing scale + smooth initial bloom when `.glb` finishes loading
     const breath = 1 + Math.sin(time * 2.1) * 0.022 * motionScale;
     this.innerRig.scale.set(breath, 1 / Math.sqrt(breath), breath);
+
+    if (!this.waitingForGlb && this.glbReveal < 1) {
+      this.glbReveal = reducedMotion ? 1 : Math.min(1, this.glbReveal + 0.09);
+      const eased = 1 - Math.pow(1 - this.glbReveal, 3);
+      this.glbRoot.scale.setScalar(Math.max(0.001, eased));
+    }
 
     // Luminous color shifting for Scene 3 P2P slide (lavender -> peach -> gold) & Scene 5 rose alert
     let targetEmissiveColor = this.peachColor;
@@ -376,20 +393,21 @@ export class MimiMoonMascot {
 
     if (this.haloSprite) {
       const haloMat = this.haloSprite.material;
+      const readyFactor = this.waitingForGlb ? 0.35 : 0.35 + this.glbReveal * 0.65;
       if (alertIntensity > 0.05) {
         haloMat.color.copy(this.roseColor).lerp(this.creamColor, 0.35);
-        haloMat.opacity = 0.6 + alertIntensity * 0.35;
+        haloMat.opacity = (0.6 + alertIntensity * 0.35) * readyFactor;
       } else if (signalGlow > 0.05) {
         haloMat.color.copy(this.tmpColor);
-        haloMat.opacity = 0.75 + signalGlow * 0.2;
+        haloMat.opacity = (0.75 + signalGlow * 0.2) * readyFactor;
       } else {
         haloMat.color.setHex(0xffffff);
-        haloMat.opacity = mood === 'restless' ? 0.45 : 0.8;
+        haloMat.opacity = (mood === 'restless' ? 0.45 : 0.8) * readyFactor;
       }
     }
 
     // Sleep sparkles float up gently in Scene 2
-    this.sleepSparkles.visible = mood === 'sleeping';
+    this.sleepSparkles.visible = mood === 'sleeping' && !this.waitingForGlb;
     if (this.sleepSparkles.visible) {
       this.sleepSparkles.children.forEach((child, idx) => {
         const phase = time * 1.1 + idx * 1.15;

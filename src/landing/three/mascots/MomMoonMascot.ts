@@ -41,6 +41,8 @@ export class MomMoonMascot {
   private readonly tmpColor = new THREE.Color();
 
   private disposed = false;
+  private waitingForGlb = false;
+  private glbReveal = 1;
 
   constructor(options: MascotAssetOptions = {}) {
     this.group.name = 'MomMoonMascot';
@@ -156,6 +158,11 @@ export class MomMoonMascot {
     }
 
     if (options.glbUrl) {
+      // Hide procedural placeholder while the real `.glb` loads so users never see a mesh swap
+      this.placeholderRoot.visible = false;
+      this.waitingForGlb = true;
+      this.glbReveal = 0;
+      this.glbRoot.scale.setScalar(0.001);
       void this.loadGlb(options.glbUrl, options.onModelLoaded);
     }
   }
@@ -210,8 +217,12 @@ export class MomMoonMascot {
 
       this.glbRoot.add(model);
       this.placeholderRoot.visible = false;
+      this.waitingForGlb = false;
+      this.glbReveal = 0.01;
       onLoaded?.();
     } catch {
+      this.waitingForGlb = false;
+      this.glbReveal = 1;
       this.placeholderRoot.visible = true;
     }
   }
@@ -226,6 +237,12 @@ export class MomMoonMascot {
 
     const s = THREE.MathUtils.clamp(presence, 0.001, 1);
     this.innerRig.scale.setScalar(s);
+
+    if (!this.waitingForGlb && this.glbReveal < 1) {
+      this.glbReveal = reducedMotion ? 1 : Math.min(1, this.glbReveal + 0.09);
+      const eased = 1 - Math.pow(1 - this.glbReveal, 3);
+      this.glbRoot.scale.setScalar(Math.max(0.001, eased));
+    }
 
     this.innerRig.position.set(0, bob, 0);
     // Gentle welcoming angle facing slightly left toward Mimi & the monitor phone,
@@ -246,7 +263,8 @@ export class MomMoonMascot {
     }
 
     if (this.haloSprite) {
-      this.haloSprite.material.opacity = (0.58 + alertAttention * 0.28) * s;
+      const readyFactor = this.waitingForGlb ? 0.3 : 0.3 + this.glbReveal * 0.7;
+      this.haloSprite.material.opacity = (0.58 + alertAttention * 0.28) * s * readyFactor;
     }
   }
 
