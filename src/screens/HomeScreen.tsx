@@ -67,6 +67,7 @@ export function HomeScreen({
       <svg
         className="pointer-events-none absolute inset-x-0 top-0 h-56 w-full opacity-75"
         viewBox="0 0 390 220"
+        preserveAspectRatio="xMidYMin slice"
         fill="none"
         aria-hidden="true"
       >
@@ -78,7 +79,7 @@ export function HomeScreen({
         <circle cx="290" cy="116" r="1.2" fill="#F5A67E" fillOpacity="0.55" />
       </svg>
 
-      <div className="relative mx-auto flex w-full max-w-md flex-1 flex-col justify-between gap-6">
+      <div className="relative mx-auto flex w-full max-w-md flex-1 flex-col justify-between gap-6 md:max-w-xl lg:max-w-4xl lg:justify-center lg:gap-8 lg:px-4">
         {/* Cabeçalho da Marca */}
         <header className="flex flex-col items-center gap-2 pt-2 text-center">
           <MimiLogo size={64} />
@@ -93,11 +94,11 @@ export function HomeScreen({
         </header>
 
         {/* Cartões de Seleção de Modo + Pareamento Rápido */}
-        <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-4 lg:grid lg:grid-cols-2 lg:items-stretch lg:gap-6">
           {savedSession && onResumeSession && (
             <article
               aria-label="Sessão anterior salva"
-              className="flex flex-col gap-3 rounded-[24px] border border-accent-lavender/35 bg-bg-surface p-4"
+              className="flex flex-col gap-3 rounded-[24px] border border-accent-lavender/35 bg-bg-surface p-4 lg:col-span-2"
             >
               <div className="flex items-center justify-between gap-2">
                 <div className="min-w-0">
@@ -130,11 +131,14 @@ export function HomeScreen({
             </article>
           )}
 
-          <section aria-label="Escolha o modo do dispositivo" className="grid grid-cols-1 gap-4">
+          <section
+            aria-label="Escolha o modo do dispositivo"
+            className="grid grid-cols-1 gap-4 lg:flex lg:flex-col lg:justify-between"
+          >
             <button
               type="button"
               onClick={onStartCamera}
-              className="flex w-full items-center gap-4 rounded-[24px] border border-outline/25 bg-bg-surface p-6 text-left transition-colors duration-[180ms] hover:bg-surface-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-lavender"
+              className="flex w-full items-center gap-4 rounded-[24px] border border-outline/25 bg-bg-surface p-6 text-left transition-colors duration-[180ms] hover:bg-surface-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-lavender lg:flex-1"
             >
               <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-[16px] border border-outline/20 bg-bg-deep text-accent-gold">
                 <Video className="h-7 w-7" aria-hidden="true" />
@@ -153,7 +157,7 @@ export function HomeScreen({
             <button
               type="button"
               onClick={handleMonitorCardClick}
-              className="flex w-full items-center gap-4 rounded-[24px] border border-outline/25 bg-bg-surface p-6 text-left transition-colors duration-[180ms] hover:bg-surface-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-lavender"
+              className="flex w-full items-center gap-4 rounded-[24px] border border-outline/25 bg-bg-surface p-6 text-left transition-colors duration-[180ms] hover:bg-surface-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-lavender lg:flex-1"
             >
               <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-[16px] border border-outline/20 bg-bg-deep text-accent-peach">
                 <Ear className="h-7 w-7" aria-hidden="true" />
@@ -170,7 +174,7 @@ export function HomeScreen({
             </button>
           </section>
 
-          <article className="flex w-full flex-col gap-4 rounded-[24px] border border-outline/25 bg-bg-surface p-6">
+          <article className="flex w-full flex-col gap-4 rounded-[24px] border border-outline/25 bg-bg-surface p-6 lg:justify-between">
             <header className="flex items-center justify-between gap-2">
               <div>
                 <h2 className="text-[16px] leading-[22px] font-bold text-text-primary">
