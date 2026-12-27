@@ -6,7 +6,7 @@ import { saveActiveSession } from './lib/sessionStorage';
 describe('App navigation shell', () => {
   beforeEach(() => {
     localStorage.clear();
-    window.history.replaceState({}, '', '/');
+    window.history.replaceState({}, '', '/app');
   });
 
   it('renders Home screen in PT-BR, navigates to Camera, and requires 2-tap end back to Home', () => {
@@ -66,20 +66,32 @@ describe('App navigation shell', () => {
     expect(screen.getByText(/#333-444/)).toBeInTheDocument();
   });
 
-  it('navigates from HomeScreen to /sobre landing page and back to Home', async () => {
+  it('serves the 3D landing page at / and navigates to /app and back to /', async () => {
+    window.history.replaceState({}, '', '/');
     render(<App />);
 
-    const aboutLink = screen.getByRole('link', { name: /conheça o mimi/i });
-    expect(aboutLink).toHaveAttribute('href', '/sobre');
-    fireEvent.click(aboutLink);
-
-    expect(window.location.pathname).toBe('/sobre');
     expect(
       await screen.findByRole('heading', { level: 1, name: /^mimi$/i }),
     ).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /abrir o mimi agora/i }));
-    expect(window.location.pathname).toBe('/');
+    expect(window.location.pathname).toBe('/app');
     expect(screen.getByText(/modo câmera \(bebê\)/i)).toBeInTheDocument();
+
+    const aboutLink = screen.getByRole('link', { name: /conheça o mimi/i });
+    expect(aboutLink).toHaveAttribute('href', '/');
+    fireEvent.click(aboutLink);
+
+    expect(window.location.pathname).toBe('/');
+    expect(
+      await screen.findByRole('heading', { level: 1, name: /^mimi$/i }),
+    ).toBeInTheDocument();
+  });
+
+  it('opens Monitor directly when ?room=482193 is present on /', () => {
+    window.history.replaceState({}, '', '/?room=482193');
+    render(<App />);
+    expect(screen.getByText(/nível de áudio \(vu meter\)/i)).toBeInTheDocument();
+    expect(screen.getByText(/#482-193/)).toBeInTheDocument();
   });
 });

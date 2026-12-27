@@ -33,8 +33,8 @@ const CAMERA_AUDIO_SAMPLE_INTERVAL_MS = 200;
 const ALERT_COOLDOWN_MS = 5000;
 const cameraAudioEngine = new AudioEngine();
 
-function isLandingPathname(pathname: string): boolean {
-  return pathname.replace(/\/+$/, '') === '/sobre';
+function isAppPathname(pathname: string): boolean {
+  return pathname.replace(/\/+$/, '') === '/app';
 }
 
 type AppRoute =
@@ -359,39 +359,39 @@ export default function App() {
   );
   const [savedSession, setSavedSession] = useState<SavedSession | null>(() => getActiveSession());
   const [route, setRoute] = useState<AppRoute>(() => {
-    if (isLandingPathname(window.location.pathname)) {
-      return { view: 'landing' };
-    }
     const urlRoom = parseRoomCodeFromSearch(window.location.search);
     if (urlRoom) {
       return { view: 'monitor', roomCode: urlRoom };
     }
-    const stored = getActiveSession();
-    if (stored?.role === 'monitor') {
-      return {
-        view: 'monitor',
-        roomCode: stored.roomCode,
-        initialSensitivity: stored.sensitivity,
-        initialNightMode: stored.nightMode,
-      };
+    if (isAppPathname(window.location.pathname)) {
+      const stored = getActiveSession();
+      if (stored?.role === 'monitor') {
+        return {
+          view: 'monitor',
+          roomCode: stored.roomCode,
+          initialSensitivity: stored.sensitivity,
+          initialNightMode: stored.nightMode,
+        };
+      }
+      return { view: 'home' };
     }
-    return { view: 'home' };
+    return { view: 'landing' };
   });
 
   useEffect(() => {
     document.title =
       route.view === 'landing'
-        ? 'Sobre o Mimi — Babá Eletrônica Web P2P Gratuita e Open Source'
+        ? 'Mimi — Babá Eletrônica Web P2P Gratuita e Open Source'
         : 'Mimi — Babá Eletrônica P2P';
   }, [route.view]);
 
   useEffect(() => {
     const onPopState = () => {
-      if (isLandingPathname(window.location.pathname)) {
-        setRoute({ view: 'landing' });
-      } else {
+      if (isAppPathname(window.location.pathname)) {
         setSavedSession(getActiveSession());
         setRoute({ view: 'home' });
+      } else {
+        setRoute({ view: 'landing' });
       }
     };
     window.addEventListener('popstate', onPopState);
@@ -401,19 +401,31 @@ export default function App() {
   }, []);
 
   function handleOpenAbout() {
-    if (!isLandingPathname(window.location.pathname)) {
-      window.history.pushState({}, '', '/sobre');
+    if (isAppPathname(window.location.pathname)) {
+      window.history.pushState({}, '', '/');
     }
     window.scrollTo?.({ top: 0 });
     setRoute({ view: 'landing' });
   }
 
   function handleOpenAppFromLanding() {
-    if (isLandingPathname(window.location.pathname)) {
-      window.history.pushState({}, '', '/');
+    if (!isAppPathname(window.location.pathname)) {
+      window.history.pushState({}, '', '/app');
     }
     window.scrollTo?.({ top: 0 });
-    setSavedSession(getActiveSession());
+    const stored = getActiveSession();
+    setSavedSession(stored);
+    if (stored?.role === 'monitor') {
+      const unlockPromise = sharedAudioEngine.unlock();
+      setRoute({
+        view: 'monitor',
+        roomCode: stored.roomCode,
+        initialSensitivity: stored.sensitivity,
+        initialNightMode: stored.nightMode,
+        unlockPromise,
+      });
+      return;
+    }
     setRoute({ view: 'home' });
   }
 

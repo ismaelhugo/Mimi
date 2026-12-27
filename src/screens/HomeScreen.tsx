@@ -83,8 +83,8 @@ export function HomeScreen({
         <header className="flex flex-col items-center gap-2 pt-2 text-center">
           <MimiLogo size={64} />
           <div>
-            <h1 className="text-[30px] leading-[36px] font-extrabold tracking-[-0.25px] text-text-primary">
-              mimi
+            <h1 className="font-brand text-[34px] leading-[1.25] font-normal text-text-primary">
+              Mimi
             </h1>
             <p className="mt-1 text-[14px] leading-[21px] text-text-secondary">
               Escolha o papel deste dispositivo para começar
@@ -229,7 +229,7 @@ export function HomeScreen({
             </p>
           </div>
           <a
-            href="/sobre"
+            href="/"
             onClick={handleAboutClick}
             className="inline-flex min-h-9 items-center gap-1.5 rounded-full px-3 py-1 text-[12px] leading-[16px] font-bold text-text-muted transition-colors hover:text-accent-lavender-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-lavender"
           >

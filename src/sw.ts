@@ -77,7 +77,7 @@ sw.addEventListener('push', (rawEvent) => {
     }
   }
 
-  const targetUrl = roomCode ? `/?room=${roomCode}` : '/';
+  const targetUrl = roomCode ? `/app?room=${roomCode}` : '/app';
 
   event.waitUntil(
     sw.registration.showNotification(title, {
@@ -95,7 +95,7 @@ sw.addEventListener('notificationclick', (rawEvent) => {
   const event = rawEvent as SwNotificationClickEvent;
   event.notification.close();
 
-  const relativeUrl = event.notification.data?.url ?? '/';
+  const relativeUrl = event.notification.data?.url ?? '/app';
   const absoluteUrl = new URL(relativeUrl, sw.location.origin).href;
 
   event.waitUntil(
