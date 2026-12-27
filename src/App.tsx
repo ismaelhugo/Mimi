@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { SENSITIVITY_THRESHOLDS, type SensitivityPreset } from './components/VuMeterArc';
 import { useCameraSession } from './hooks/useCameraSession';
 import { useMonitorSession } from './hooks/useMonitorSession';
@@ -26,13 +26,20 @@ import {
   type PushStatus,
 } from './services/push/pushClient';
 
+const LandingScreen = lazy(() => import('./screens/LandingScreen'));
+
 const AUDIO_SAMPLE_INTERVAL_MS = 100;
 const CAMERA_AUDIO_SAMPLE_INTERVAL_MS = 200;
 const ALERT_COOLDOWN_MS = 5000;
 const cameraAudioEngine = new AudioEngine();
 
+function isLandingPathname(pathname: string): boolean {
+  return pathname.replace(/\/+$/, '') === '/sobre';
+}
+
 type AppRoute =
   | { view: 'home' }
+  | { view: 'landing' }
   | { view: 'camera'; roomCode: string; initialNightMode?: boolean }
   | {
       view: 'monitor';
@@ -352,6 +359,9 @@ export default function App() {
   );
   const [savedSession, setSavedSession] = useState<SavedSession | null>(() => getActiveSession());
   const [route, setRoute] = useState<AppRoute>(() => {
+    if (isLandingPathname(window.location.pathname)) {
+      return { view: 'landing' };
+    }
     const urlRoom = parseRoomCodeFromSearch(window.location.search);
     if (urlRoom) {
       return { view: 'monitor', roomCode: urlRoom };
@@ -367,6 +377,45 @@ export default function App() {
     }
     return { view: 'home' };
   });
+
+  useEffect(() => {
+    document.title =
+      route.view === 'landing'
+        ? 'Sobre o Mimi — Babá Eletrônica Web P2P Gratuita e Open Source'
+        : 'Mimi — Babá Eletrônica P2P';
+  }, [route.view]);
+
+  useEffect(() => {
+    const onPopState = () => {
+      if (isLandingPathname(window.location.pathname)) {
+        setRoute({ view: 'landing' });
+      } else {
+        setSavedSession(getActiveSession());
+        setRoute({ view: 'home' });
+      }
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => {
+      window.removeEventListener('popstate', onPopState);
+    };
+  }, []);
+
+  function handleOpenAbout() {
+    if (!isLandingPathname(window.location.pathname)) {
+      window.history.pushState({}, '', '/sobre');
+    }
+    window.scrollTo?.({ top: 0 });
+    setRoute({ view: 'landing' });
+  }
+
+  function handleOpenAppFromLanding() {
+    if (isLandingPathname(window.location.pathname)) {
+      window.history.pushState({}, '', '/');
+    }
+    window.scrollTo?.({ top: 0 });
+    setSavedSession(getActiveSession());
+    setRoute({ view: 'home' });
+  }
 
   function handleStartCamera() {
     void cameraAudioEngine.unlock();
@@ -425,6 +474,20 @@ export default function App() {
     setRoute({ view: 'home' });
   }
 
+  if (route.view === 'landing') {
+    return (
+      <Suspense
+        fallback={
+          <div className="twilight-sky flex min-h-screen items-center justify-center text-sm font-bold text-text-secondary">
+            Carregando história do Mimi…
+          </div>
+        }
+      >
+        <LandingScreen onOpenApp={handleOpenAppFromLanding} />
+      </Suspense>
+    );
+  }
+
   if (route.view === 'camera') {
     return (
       <CameraContainer
@@ -453,6 +516,7 @@ export default function App() {
       savedSession={savedSession}
       onResumeSession={handleResumeSession}
       onDiscardSession={handleDiscardSession}
+      onOpenAbout={handleOpenAbout}
       onStartCamera={handleStartCamera}
       onJoinMonitor={handleJoinMonitor}
     />

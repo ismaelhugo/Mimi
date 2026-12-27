@@ -31,6 +31,10 @@ export default defineConfig({
       srcDir: 'src',
       filename: 'sw.ts',
       registerType: 'autoUpdate',
+      injectManifest: {
+        // Keep large 3D `.glb` assets out of the PWA precache so `/` stays instant at 3 AM
+        globIgnores: ['**/*.glb', '**/*.gltf'],
+      },
       includeAssets: ['brand/mimi-icon.png', 'apple-touch-icon.png'],
       manifest: {
         name: 'Mimi — Babá Eletrônica P2P',

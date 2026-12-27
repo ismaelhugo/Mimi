@@ -1,5 +1,5 @@
-import { useRef, useState, type FormEvent } from 'react';
-import { ChevronRight, Ear, LogOut, RotateCcw, ShieldCheck, Video, Wifi } from 'lucide-react';
+import { useRef, useState, type FormEvent, type MouseEvent } from 'react';
+import { ChevronRight, Ear, Info, LogOut, RotateCcw, ShieldCheck, Video, Wifi } from 'lucide-react';
 import { MimiLogo } from '../components/MimiLogo';
 import { formatRoomCode, isValidRoomCode, sanitizeRoomCode } from '../lib/roomCode';
 import type { SavedSession } from '../lib/sessionStorage';
@@ -9,6 +9,7 @@ interface HomeScreenProps {
   savedSession?: SavedSession | null;
   onResumeSession?: (session: SavedSession) => void;
   onDiscardSession?: () => void;
+  onOpenAbout?: () => void;
   onStartCamera: () => void;
   onJoinMonitor: (roomCode: string) => void;
 }
@@ -18,6 +19,7 @@ export function HomeScreen({
   savedSession = null,
   onResumeSession,
   onDiscardSession,
+  onOpenAbout,
   onStartCamera,
   onJoinMonitor,
 }: HomeScreenProps) {
@@ -48,6 +50,15 @@ export function HomeScreen({
       return;
     }
     onJoinMonitor(rawCode);
+  }
+
+  function handleAboutClick(event: MouseEvent<HTMLAnchorElement>) {
+    if (!onOpenAbout) return;
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
+      return;
+    }
+    event.preventDefault();
+    onOpenAbout();
   }
 
   return (
@@ -209,12 +220,22 @@ export function HomeScreen({
           </article>
         </div>
 
-        {/* Rodapé de Privacidade */}
-        <footer className="relative flex items-center justify-center gap-1.5 pb-1 text-center">
-          <ShieldCheck className="h-4 w-4 shrink-0 text-status-calm" aria-hidden="true" />
-          <p className="text-[12px] leading-[16px] font-bold tracking-[0.3px] text-text-secondary">
-            100% P2P no seu Wi-Fi · Nenhuma mídia salva em servidor
-          </p>
+        {/* Rodapé de Privacidade + Link discreto para /sobre */}
+        <footer className="relative flex flex-col items-center justify-center gap-2 pb-1 text-center">
+          <div className="flex items-center justify-center gap-1.5">
+            <ShieldCheck className="h-4 w-4 shrink-0 text-status-calm" aria-hidden="true" />
+            <p className="text-[12px] leading-[16px] font-bold tracking-[0.3px] text-text-secondary">
+              100% P2P no seu Wi-Fi · Nenhuma mídia salva em servidor
+            </p>
+          </div>
+          <a
+            href="/sobre"
+            onClick={handleAboutClick}
+            className="inline-flex min-h-9 items-center gap-1.5 rounded-full px-3 py-1 text-[12px] leading-[16px] font-bold text-text-muted transition-colors hover:text-accent-lavender-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-lavender"
+          >
+            <Info className="h-3.5 w-3.5" aria-hidden="true" />
+            Conheça o Mimi (como funciona)
+          </a>
         </footer>
       </div>
     </main>

@@ -59,3 +59,31 @@
   padding-left: calc(env(safe-area-inset-left, 0px) + 1rem);
   padding-right: calc(env(safe-area-inset-right, 0px) + 1rem);
 }
+
+.visually-hidden:where(:not(:focus-within, :active)) {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
+}
+
+@keyframes mimi-gentle-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(5px);
+  }
+}
+
+.mimi-scroll-hint {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: mimi-gentle-bob 2.8s ease-in-out infinite;
+  }
+}

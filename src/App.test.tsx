@@ -6,6 +6,7 @@ import { saveActiveSession } from './lib/sessionStorage';
 describe('App navigation shell', () => {
   beforeEach(() => {
     localStorage.clear();
+    window.history.replaceState({}, '', '/');
   });
 
   it('renders Home screen in PT-BR, navigates to Camera, and requires 2-tap end back to Home', () => {
@@ -63,5 +64,22 @@ describe('App navigation shell', () => {
     render(<App />);
     expect(screen.getByText(/nível de áudio \(vu meter\)/i)).toBeInTheDocument();
     expect(screen.getByText(/#333-444/)).toBeInTheDocument();
+  });
+
+  it('navigates from HomeScreen to /sobre landing page and back to Home', async () => {
+    render(<App />);
+
+    const aboutLink = screen.getByRole('link', { name: /conheça o mimi/i });
+    expect(aboutLink).toHaveAttribute('href', '/sobre');
+    fireEvent.click(aboutLink);
+
+    expect(window.location.pathname).toBe('/sobre');
+    expect(
+      await screen.findByRole('heading', { level: 1, name: /^mimi$/i }),
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /abrir o mimi agora/i }));
+    expect(window.location.pathname).toBe('/');
+    expect(screen.getByText(/modo câmera \(bebê\)/i)).toBeInTheDocument();
   });
 });
