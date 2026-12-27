@@ -1,0 +1,179 @@
+import { useRef, useState, type FormEvent } from 'react';
+import { ChevronRight, Ear, ShieldCheck, Video, Wifi } from 'lucide-react';
+import { MimiLogo } from '../components/MimiLogo';
+import { formatRoomCode, isValidRoomCode, sanitizeRoomCode } from '../lib/roomCode';
+
+interface HomeScreenProps {
+  initialRoomCode?: string;
+  onStartCamera: () => void;
+  onJoinMonitor: (roomCode: string) => void;
+}
+
+export function HomeScreen({
+  initialRoomCode = '',
+  onStartCamera,
+  onJoinMonitor,
+}: HomeScreenProps) {
+  const [rawCode, setRawCode] = useState(() => sanitizeRoomCode(initialRoomCode));
+  const [validationError, setValidationError] = useState<string | null>(null);
+  const codeInputRef = useRef<HTMLInputElement | null>(null);
+
+  const formattedCode = formatRoomCode(rawCode);
+
+  function handleCodeChange(value: string) {
+    setRawCode(sanitizeRoomCode(value));
+    if (validationError) setValidationError(null);
+  }
+
+  function handleMonitorCardClick() {
+    if (isValidRoomCode(rawCode)) {
+      onJoinMonitor(rawCode);
+      return;
+    }
+    codeInputRef.current?.focus();
+    codeInputRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+
+  function handleSubmit(event: FormEvent) {
+    event.preventDefault();
+    if (!isValidRoomCode(rawCode)) {
+      setValidationError('Digite os 6 dígitos da sala.');
+      return;
+    }
+    onJoinMonitor(rawCode);
+  }
+
+  return (
+    <main className="twilight-sky safe-screen relative flex flex-col justify-between overflow-hidden text-text-primary">
+      {/* Céu estrelado discreto (exato do Stitch) */}
+      <svg
+        className="pointer-events-none absolute inset-x-0 top-0 h-56 w-full opacity-75"
+        viewBox="0 0 390 220"
+        fill="none"
+        aria-hidden="true"
+      >
+        <circle cx="44" cy="36" r="1.4" fill="#F9CE8C" fillOpacity="0.7" />
+        <circle cx="96" cy="64" r="1" fill="#EDE9FF" fillOpacity="0.5" />
+        <circle cx="312" cy="42" r="1.5" fill="#F9CE8C" fillOpacity="0.75" />
+        <circle cx="348" cy="88" r="1.1" fill="#EDE9FF" fillOpacity="0.55" />
+        <circle cx="62" cy="128" r="1" fill="#EDE9FF" fillOpacity="0.4" />
+        <circle cx="290" cy="116" r="1.2" fill="#F5A67E" fillOpacity="0.55" />
+      </svg>
+
+      <div className="relative mx-auto flex w-full max-w-md flex-1 flex-col justify-between gap-6">
+        {/* Cabeçalho da Marca */}
+        <header className="flex flex-col items-center gap-2 pt-2 text-center">
+          <MimiLogo size={64} />
+          <div>
+            <h1 className="text-[30px] leading-[36px] font-extrabold tracking-[-0.25px] text-text-primary">
+              mimi
+            </h1>
+            <p className="mt-1 text-[14px] leading-[21px] text-text-secondary">
+              Escolha o papel deste dispositivo para começar
+            </p>
+          </div>
+        </header>
+
+        {/* Cartões de Seleção de Modo + Pareamento Rápido */}
+        <div className="flex flex-col gap-4">
+          <section aria-label="Escolha o modo do dispositivo" className="grid grid-cols-1 gap-4">
+            <button
+              type="button"
+              onClick={onStartCamera}
+              className="flex w-full items-center gap-4 rounded-[24px] border border-outline/25 bg-bg-surface p-6 text-left transition-colors duration-[180ms] hover:bg-surface-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-lavender"
+            >
+              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-[16px] border border-outline/20 bg-bg-deep text-accent-gold">
+                <Video className="h-7 w-7" aria-hidden="true" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <h2 className="text-[18px] leading-[24px] font-bold text-text-primary">
+                  Modo Câmera (Bebê)
+                </h2>
+                <p className="text-[14px] leading-[21px] text-text-secondary">
+                  Deixe este dispositivo no quarto
+                </p>
+              </div>
+              <ChevronRight className="h-5 w-5 shrink-0 text-text-secondary" aria-hidden="true" />
+            </button>
+
+            <button
+              type="button"
+              onClick={handleMonitorCardClick}
+              className="flex w-full items-center gap-4 rounded-[24px] border border-outline/25 bg-bg-surface p-6 text-left transition-colors duration-[180ms] hover:bg-surface-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-lavender"
+            >
+              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-[16px] border border-outline/20 bg-bg-deep text-accent-peach">
+                <Ear className="h-7 w-7" aria-hidden="true" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <h2 className="text-[18px] leading-[24px] font-bold text-text-primary">
+                  Modo Monitor (Pais)
+                </h2>
+                <p className="text-[14px] leading-[21px] text-text-secondary">
+                  Acompanhe vídeo e som ao vivo
+                </p>
+              </div>
+              <ChevronRight className="h-5 w-5 shrink-0 text-text-secondary" aria-hidden="true" />
+            </button>
+          </section>
+
+          <article className="flex w-full flex-col gap-4 rounded-[24px] border border-outline/25 bg-bg-surface p-6">
+            <header className="flex items-center justify-between gap-2">
+              <div>
+                <h2 className="text-[16px] leading-[22px] font-bold text-text-primary">
+                  Pareamento rápido
+                </h2>
+                <p className="text-[14px] leading-[21px] text-text-secondary">
+                  Entre com o código de 6 dígitos
+                </p>
+              </div>
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-bg-deep text-status-calm">
+                <Wifi className="h-5 w-5" aria-hidden="true" />
+              </span>
+            </header>
+
+            <form onSubmit={handleSubmit} className="flex flex-col gap-4" noValidate>
+              <label className="flex w-full flex-col gap-1">
+                <span className="text-[12px] leading-[16px] font-bold tracking-[0.3px] text-text-secondary">
+                  Código da sala
+                </span>
+                <input
+                  ref={codeInputRef}
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  value={formattedCode}
+                  onChange={(event) => handleCodeChange(event.target.value)}
+                  placeholder="000-000"
+                  aria-label="Código da sala"
+                  maxLength={7}
+                  className="tabular-nums min-h-12 w-full rounded-[16px] border border-outline/40 bg-bg-deep px-4 py-2.5 text-center text-[28px] leading-[34px] font-extrabold tracking-[4px] text-accent-gold placeholder:text-outline/60 focus:border-accent-lavender focus:outline-none"
+                />
+              </label>
+
+              {validationError && (
+                <p className="-mt-2 text-center text-xs font-semibold text-accent-rose" role="alert">
+                  {validationError}
+                </p>
+              )}
+
+              <button
+                type="submit"
+                className="min-h-12 w-full rounded-full bg-accent-lavender px-6 py-3 text-[16px] leading-[22px] font-bold text-on-primary transition-opacity duration-[180ms] hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-lavender-soft"
+              >
+                Conectar à Sala
+              </button>
+            </form>
+          </article>
+        </div>
+
+        {/* Rodapé de Privacidade */}
+        <footer className="relative flex items-center justify-center gap-1.5 pb-1 text-center">
+          <ShieldCheck className="h-4 w-4 shrink-0 text-status-calm" aria-hidden="true" />
+          <p className="text-[12px] leading-[16px] font-bold tracking-[0.3px] text-text-secondary">
+            100% P2P no seu Wi-Fi · Nenhuma mídia salva em servidor
+          </p>
+        </footer>
+      </div>
+    </main>
+  );
+}

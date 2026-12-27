@@ -1,0 +1,61 @@
+@import "tailwindcss";
+@import "@fontsource-variable/nunito";
+
+@theme {
+  --color-bg-deep: #120D29;
+  --color-bg-mid: #1C153D;
+  --color-bg-surface: #261E4F;
+  --color-bg-surface-soft: rgba(60, 49, 114, 0.45);
+  --color-bg-oled: #05040A;
+  --color-border-subtle: rgba(184, 174, 230, 0.14);
+  --color-accent-lavender: #7C5CFF;
+  --color-accent-lavender-soft: #EDE9FF;
+  --color-on-primary: #0C0C0C;
+  --color-on-primary-container: #120D29;
+  --color-surface-hover: #241D52;
+  --color-outline: #7B73A0;
+  --color-accent-peach: #F5A67E;
+  --color-accent-gold: #F9CE8C;
+  --color-accent-rose: #E85D88;
+  --color-status-calm: #7BA7FF;
+  --color-text-primary: #F8F7FC;
+  --color-text-secondary: #B3ACD1;
+  --color-text-muted: #7B73A0;
+  --font-sans: "Nunito Variable", "Nunito", ui-sans-serif, system-ui, sans-serif;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    min-height: 100%;
+    font-family: var(--font-sans);
+    background-color: var(--color-bg-deep);
+    color: var(--color-text-primary);
+  }
+}
+
+.twilight-sky {
+  background: linear-gradient(180deg, #120D29 0%, #1E1742 60%, #241D52 100%);
+}
+
+.moon-halo {
+  background: radial-gradient(
+    circle,
+    rgba(249, 206, 140, 0.24) 0%,
+    rgba(124, 92, 255, 0.14) 48%,
+    rgba(18, 13, 41, 0) 76%
+  );
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.safe-screen {
+  min-height: 100dvh;
+  padding-top: calc(env(safe-area-inset-top, 0px) + 1.25rem);
+  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 1.25rem);
+  padding-left: calc(env(safe-area-inset-left, 0px) + 1rem);
+  padding-right: calc(env(safe-area-inset-right, 0px) + 1rem);
+}
