@@ -69,17 +69,17 @@ cp .env.example .env.local
 
 ---
 
-## Deploy Gratuito no Cloudflare Pages
+## Deploy Gratuito na Cloudflare (Workers Static Assets / Pages)
 
-O projeto gera uma SPA estática com fallback de rotas configurado em `public/_redirects` (`/* /index.html 200`) e manifesto PWA (`dist/manifest.webmanifest`).
+O projeto gera uma SPA estática com fallback de rotas configurado em [wrangler.jsonc](./wrangler.jsonc) (`"not_found_handling": "single-page-application"`) e manifesto PWA (`dist/manifest.webmanifest`).
 
-1. Conecte o repositório no painel da **Cloudflare Pages**.
+1. Conecte o repositório no painel da **Cloudflare** (**Workers & Pages**).
 2. Configure o build:
    - **Build command:** `npm run build`
-   - **Output directory:** `dist`
-3. (Opcional) Adicione as variáveis de ambiente (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` e, se usar TURN, `VITE_TURN_*`) em **Settings → Environment variables**.
+   - **Deploy command (Workers):** `npx wrangler deploy` *(ou Output directory `dist` no Pages)*
+3. Adicione as variáveis de ambiente (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` e, se usar TURN, `VITE_TURN_*`) nas configurações de build.
 4. Para usar um subdomínio próprio (ex.: `mimi.<seu-dominio>`):
-   - Acesse **Custom domains** no projeto da Cloudflare Pages.
+   - Acesse **Domínios** / **Custom domains** no projeto da Cloudflare.
    - Adicione `mimi.<seu-dominio>` e confirme o registro DNS criado automaticamente pela Cloudflare.
 
 ---

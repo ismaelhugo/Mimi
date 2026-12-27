@@ -1,7 +1,5 @@
 # Product
 
-<!-- impeccable:product-schema 1 -->
-
 ## Platform
 
 web
@@ -36,7 +34,7 @@ Uso contínuo em quartos escuros durante a madrugada, muitas vezes por pais cans
 - Direção confirmada pelo usuário: **Acolhedor & Noturno**, evitando estética genérica de IA.
 
 ## Evidence on Hand
-Especificação técnica e de produto em `AGENTS.md`. Sem código de frontend ou assets finais ainda no repositório.
+MVP implementado em Vite + React + TypeScript + Tailwind CSS v4 (PWA) com sinalização Supabase Realtime (Broadcast + Presence), WebRTC P2P (`1 Câmera : até 2 Monitores`), VU Meter via Web Audio API, Wake Lock com fallback e Modo Noturno OLED (`#05040A`), além de suíte de testes unitários e de UI em Vitest.
 
 ## Product Principles
 - Privacidade por padrão (P2P local, zero mídia em servidor).
