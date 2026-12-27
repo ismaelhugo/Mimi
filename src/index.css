@@ -22,6 +22,7 @@
   --color-text-secondary: #B3ACD1;
   --color-text-muted: #7B73A0;
   --font-sans: "Nunito Variable", "Nunito", ui-sans-serif, system-ui, sans-serif;
+  --font-brand: "Playwrite BR", cursive;
 }
 
 @layer base {

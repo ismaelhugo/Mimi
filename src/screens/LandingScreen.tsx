@@ -198,8 +198,8 @@ export function LandingScreen({
             aria-label="Mimi, voltar ao topo"
           >
             <MimiLogo size={36} />
-            <span className="text-[20px] leading-none font-extrabold tracking-[-0.02em] text-text-primary">
-              mimi
+            <span className="font-brand text-[22px] leading-none font-normal text-text-primary">
+              Mimi
             </span>
           </button>
 
@@ -288,7 +288,7 @@ export function LandingScreen({
               {SCENE_CHAPTERS[0].eyebrow}
             </span>
 
-            <h1 className="mt-4 text-[44px] leading-[1.08] font-extrabold tracking-[-0.03em] text-text-primary sm:text-[56px]">
+            <h1 className="font-brand mt-5 text-[46px] leading-[1.2] font-normal text-text-primary sm:text-[58px]">
               {SCENE_CHAPTERS[0].title}
             </h1>
 
