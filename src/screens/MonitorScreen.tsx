@@ -6,8 +6,10 @@ import {
   BellOff,
   Moon,
   Settings,
+  Share,
   Volume2,
   VolumeX,
+  X,
 } from 'lucide-react';
 import { MonitorSettingsSheet } from '../components/MonitorSettingsSheet';
 import { OledOverlay } from '../components/OledOverlay';
@@ -18,6 +20,7 @@ import {
   type SensitivityPreset,
 } from '../components/VuMeterArc';
 import { formatRoomCode } from '../lib/roomCode';
+import { needsIosInstallForPush, type PushStatus } from '../services/push/pushClient';
 
 interface MonitorScreenProps {
   roomCode: string;
@@ -29,6 +32,7 @@ interface MonitorScreenProps {
   audioDb?: number;
   batteryPercent?: number | null;
   signalLost?: boolean;
+  cameraOffline?: boolean;
   errorMessage?: string | null;
   sensitivity?: SensitivityPreset;
   onSensitivityChange?: (preset: SensitivityPreset) => void;
@@ -36,6 +40,12 @@ interface MonitorScreenProps {
   onSoundAlertChange?: (enabled: boolean) => void;
   signalLossAlarmEnabled?: boolean;
   onSignalLossAlarmChange?: (enabled: boolean) => void;
+  nightMode?: boolean;
+  onNightModeChange?: (active: boolean) => void;
+  pushStatus?: PushStatus;
+  pushBusy?: boolean;
+  pushError?: string | null;
+  onTogglePush?: () => void;
   onTestSound?: () => void;
   onLeave: () => void;
 }
@@ -54,6 +64,7 @@ export function MonitorScreen({
   audioDb = 24,
   batteryPercent = null,
   signalLost = false,
+  cameraOffline = false,
   errorMessage = null,
   sensitivity: controlledSensitivity,
   onSensitivityChange,
@@ -61,6 +72,12 @@ export function MonitorScreen({
   onSoundAlertChange,
   signalLossAlarmEnabled: controlledSignalLossAlarmEnabled,
   onSignalLossAlarmChange,
+  nightMode,
+  onNightModeChange,
+  pushStatus,
+  pushBusy,
+  pushError,
+  onTogglePush,
   onTestSound,
   onLeave,
 }: MonitorScreenProps) {
@@ -70,9 +87,22 @@ export function MonitorScreen({
   const [audioMuted, setAudioMuted] = useState(false);
   const [localSoundAlertEnabled, setLocalSoundAlertEnabled] = useState(true);
   const [localSignalLossAlarmEnabled, setLocalSignalLossAlarmEnabled] = useState(true);
-  const [oledActive, setOledActive] = useState(false);
+  const [localOledActive, setLocalOledActive] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [iosBannerDismissed, setIosBannerDismissed] = useState(false);
   const [clock, setClock] = useState(() => formatClock(new Date()));
+
+  const showIosPushBanner = !iosBannerDismissed && needsIosInstallForPush();
+
+  const oledActive = nightMode ?? localOledActive;
+
+  function setOledActive(next: boolean) {
+    if (onNightModeChange) {
+      onNightModeChange(next);
+    } else {
+      setLocalOledActive(next);
+    }
+  }
 
   const sensitivity = controlledSensitivity ?? localSensitivity;
   const soundAlertEnabled = controlledSoundAlertEnabled ?? localSoundAlertEnabled;
@@ -136,7 +166,13 @@ export function MonitorScreen({
   const { thresholdDb } = SENSITIVITY_THRESHOLDS[sensitivity];
   const alertActive = audioDb >= thresholdDb;
   const formattedCode = formatRoomCode(roomCode);
-  const alertBannerText = errorMessage || (signalLost ? 'Sinal perdido com a câmera. Tentando reconectar...' : null);
+  const alertBannerText =
+    errorMessage ||
+    (cameraOffline
+      ? 'A câmera perdeu conexão. Tentando reconectar...'
+      : signalLost
+        ? 'Sinal perdido com a câmera. Tentando reconectar...'
+        : null);
 
   return (
     <main className="twilight-sky safe-screen flex flex-col justify-between text-text-primary">
@@ -188,6 +224,28 @@ export function MonitorScreen({
             >
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-accent-rose" aria-hidden="true" />
               <span>{alertBannerText}</span>
+            </div>
+          )}
+
+          {showIosPushBanner && (
+            <div
+              role="note"
+              className="flex items-start gap-2.5 rounded-[16px] border border-outline/25 bg-bg-surface px-3.5 py-2.5 text-xs font-semibold text-text-secondary"
+            >
+              <Share className="mt-0.5 h-4 w-4 shrink-0 text-accent-peach" aria-hidden="true" />
+              <span className="flex-1 leading-relaxed">
+                Para receber alertas com o app fechado no iPhone, toque em{' '}
+                <strong className="text-text-primary">Compartilhar</strong> e escolha{' '}
+                <strong className="text-text-primary">Adicionar à Tela de Início</strong>.
+              </span>
+              <button
+                type="button"
+                onClick={() => setIosBannerDismissed(true)}
+                aria-label="Dispensar aviso"
+                className="shrink-0 rounded-full p-1 text-text-muted transition hover:text-text-primary"
+              >
+                <X className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
             </div>
           )}
 
@@ -312,6 +370,10 @@ export function MonitorScreen({
         onRoomLabelChange={setRoomLabel}
         signalLossAlarmEnabled={signalLossAlarmEnabled}
         onSignalLossAlarmChange={handleSignalLossAlarmChange}
+        pushStatus={pushStatus}
+        pushBusy={pushBusy}
+        pushError={pushError}
+        onTogglePush={onTogglePush}
         onTestSound={() => onTestSound?.()}
         onLeaveRoom={() => {
           setSettingsOpen(false);
@@ -322,7 +384,7 @@ export function MonitorScreen({
 
       <OledOverlay
         active={oledActive}
-        alertActive={alertActive || signalLost}
+        alertActive={alertActive || signalLost || cameraOffline}
         message="Modo noturno ativo — toque para ver o monitor"
         onDismiss={() => setOledActive(false)}
       />

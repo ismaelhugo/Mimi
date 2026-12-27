@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import type { SensitivityPreset } from '../components/VuMeterArc';
 import { generateRoomCode } from '../lib/roomCode';
 import { createSignalingAdapter } from '../services/signaling/createSignalingAdapter';
 import { PairingGate } from '../services/signaling/pairingGate';
@@ -80,6 +81,8 @@ export interface CameraSessionState {
   connectedMonitors: number;
   rttMs: number | null;
   statusLabel: string;
+  isReconnecting: boolean;
+  sensitivity: SensitivityPreset;
   pairingWindowSecondsLeft: number;
   cameraError: string | null;
   toggleMic: () => void;
@@ -97,6 +100,8 @@ export function useCameraSession(
   const [connectedMonitors, setConnectedMonitors] = useState(0);
   const [rttMs, setRttMs] = useState<number | null>(null);
   const [connectionMode, setConnectionMode] = useState<ConnectionMode>('unknown');
+  const [isReconnecting, setIsReconnecting] = useState(false);
+  const [sensitivity, setSensitivity] = useState<SensitivityPreset>('medium');
   const [pairingWindowSecondsLeft, setPairingWindowSecondsLeft] = useState(300);
   const [cameraError, setCameraError] = useState<string | null>(null);
 
@@ -266,9 +271,13 @@ export function useCameraSession(
         if (disposed) return;
         const state = pc.connectionState;
         if (state === 'connected') {
+          setIsReconnecting(false);
           setConnectedMonitors(gateRef.current.getActiveCount());
           void broadcastTelemetry();
+        } else if (state === 'disconnected') {
+          setIsReconnecting(true);
         } else if (state === 'closed' || state === 'failed') {
+          setIsReconnecting(false);
           closePeer(remotePeerId);
         }
       };
@@ -294,6 +303,34 @@ export function useCameraSession(
         });
       } catch {
         closePeer(remotePeerId);
+      }
+    };
+
+    const restartIceForMonitor = async (
+      adapter: SignalingAdapter,
+      remotePeerId: string,
+    ) => {
+      const pc = peers.get(remotePeerId);
+      if (!pc) {
+        await createOfferForMonitor(adapter, remotePeerId);
+        return;
+      }
+
+      try {
+        const offer = await pc.createOffer({ iceRestart: true });
+        if (disposed || peers.get(remotePeerId) !== pc) return;
+
+        await pc.setLocalDescription(offer);
+        if (disposed || peers.get(remotePeerId) !== pc) return;
+
+        await adapter.send({
+          type: 'offer',
+          from: peerId,
+          to: remotePeerId,
+          sdp: offer,
+        });
+      } catch {
+        await createOfferForMonitor(adapter, remotePeerId);
       }
     };
 
@@ -368,6 +405,21 @@ export function useCameraSession(
               await pc.addIceCandidate(msg.candidate);
             } catch {
               // Ignore late candidate errors
+            }
+            break;
+          }
+          case 'ice-restart-request': {
+            setIsReconnecting(true);
+            await restartIceForMonitor(adapter, msg.from);
+            break;
+          }
+          case 'sensitivity-sync': {
+            if (
+              msg.sensitivity === 'low' ||
+              msg.sensitivity === 'medium' ||
+              msg.sensitivity === 'high'
+            ) {
+              setSensitivity(msg.sensitivity);
             }
             break;
           }
@@ -543,8 +595,49 @@ export function useCameraSession(
         });
     }, STATS_POLL_MS);
 
+    const handleOffline = () => {
+      if (disposed) return;
+      setIsReconnecting(true);
+    };
+
+    const triggerRecovery = () => {
+      if (disposed) return;
+      const adapter = adapterRef.current;
+      if (!adapter) return;
+
+      const unhealthyPeers = Array.from(peers.entries()).filter(
+        ([, pc]) => pc.connectionState === 'disconnected' || pc.connectionState === 'failed',
+      );
+
+      if (unhealthyPeers.length > 0) {
+        setIsReconnecting(true);
+        for (const [remotePeerId] of unhealthyPeers) {
+          void restartIceForMonitor(adapter, remotePeerId).catch(() => {});
+        }
+      } else {
+        setIsReconnecting(false);
+      }
+    };
+
+    const handleOnline = () => {
+      triggerRecovery();
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        triggerRecovery();
+      }
+    };
+
+    window.addEventListener('offline', handleOffline);
+    window.addEventListener('online', handleOnline);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
     return () => {
       disposed = true;
+      window.removeEventListener('offline', handleOffline);
+      window.removeEventListener('online', handleOnline);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
       clearInterval(windowTimer);
       clearInterval(statsTimer);
       detachListeners?.();
@@ -646,11 +739,13 @@ export function useCameraSession(
 
   const statusLabel = cameraError
     ? 'Erro na câmera'
-    : connectedMonitors > 0
-      ? connectionMode === 'relay'
-        ? 'Transmitindo · P2P Relé'
-        : 'Transmitindo · P2P Local'
-      : 'Aguardando monitor';
+    : isReconnecting
+      ? 'Reconectando...'
+      : connectedMonitors > 0
+        ? connectionMode === 'relay'
+          ? 'Transmitindo · P2P Relé'
+          : 'Transmitindo · P2P Local'
+        : 'Aguardando monitor';
 
   return {
     roomCode,
@@ -660,6 +755,8 @@ export function useCameraSession(
     connectedMonitors,
     rttMs,
     statusLabel,
+    isReconnecting,
+    sensitivity,
     pairingWindowSecondsLeft,
     cameraError,
     toggleMic,

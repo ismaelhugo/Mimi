@@ -1,4 +1,4 @@
-import { renderHook, waitFor } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RoomPresencePeer, SignalingAdapter, SignalingMessage } from '../services/signaling/types';
 import { useMonitorSession } from './useMonitorSession';
@@ -88,6 +88,39 @@ describe('useMonitorSession', () => {
     expect(mockAdapter.send).toHaveBeenLastCalledWith(
       expect.objectContaining({ type: 'join-request' }),
     );
+
+    unmount();
+  });
+
+  it('sets cameraOffline after 4s grace period when camera leaves presence', async () => {
+    vi.useFakeTimers();
+    let presenceHandler: ((peers: RoomPresencePeer[]) => void) | undefined;
+    mockAdapter.onPresenceChange = vi.fn((handler: (peers: RoomPresencePeer[]) => void) => {
+      presenceHandler = handler;
+      return () => {};
+    });
+
+    const { result, unmount } = renderHook(() => useMonitorSession('111999'));
+    await Promise.resolve();
+
+    act(() => {
+      presenceHandler?.([{ peerId: 'cam-1', role: 'camera', joinedAt: Date.now() }]);
+    });
+    expect(result.current.cameraOffline).toBe(false);
+
+    act(() => {
+      presenceHandler?.([]);
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(3999);
+    });
+    expect(result.current.cameraOffline).toBe(false);
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1);
+    });
+    expect(result.current.cameraOffline).toBe(true);
+    expect(result.current.statusLabel).toBe('Câmera desconectada');
 
     unmount();
   });

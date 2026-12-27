@@ -27,6 +27,9 @@ export default defineConfig({
     basicSsl(),
     mimiLanSignalingPlugin(),
     VitePWA({
+      strategies: 'injectManifest',
+      srcDir: 'src',
+      filename: 'sw.ts',
       registerType: 'autoUpdate',
       includeAssets: ['brand/mimi-icon.png', 'apple-touch-icon.png'],
       manifest: {

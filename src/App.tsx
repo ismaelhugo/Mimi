@@ -5,28 +5,117 @@ import { useMonitorSession } from './hooks/useMonitorSession';
 import { useWakeLock } from './hooks/useWakeLock';
 import { clearReconnectToken } from './lib/reconnectStorage';
 import { generateRoomCode, parseRoomCodeFromSearch } from './lib/roomCode';
+import {
+  clearActiveSession,
+  getActiveSession,
+  patchActiveSession,
+  saveActiveSession,
+  type SavedSession,
+} from './lib/sessionStorage';
 import { CameraScreen } from './screens/CameraScreen';
 import { HomeScreen } from './screens/HomeScreen';
 import { MonitorScreen } from './screens/MonitorScreen';
-import { sharedAudioEngine } from './services/audio/audioEngine';
+import { AudioEngine, sharedAudioEngine } from './services/audio/audioEngine';
 import { CRY_SUSTAIN_MS, CryThresholdTracker } from './services/audio/dbMeter';
+import { RestlessnessDetector } from './services/audio/restlessnessDetector';
+import {
+  getPushStatus,
+  subscribeToRoomPush,
+  triggerRoomPushAlert,
+  unsubscribeFromRoomPush,
+  type PushStatus,
+} from './services/push/pushClient';
 
 const AUDIO_SAMPLE_INTERVAL_MS = 100;
+const CAMERA_AUDIO_SAMPLE_INTERVAL_MS = 200;
 const ALERT_COOLDOWN_MS = 5000;
+const cameraAudioEngine = new AudioEngine();
 
 type AppRoute =
   | { view: 'home' }
-  | { view: 'camera'; roomCode: string }
-  | { view: 'monitor'; roomCode: string; unlockPromise?: Promise<boolean> };
+  | { view: 'camera'; roomCode: string; initialNightMode?: boolean }
+  | {
+      view: 'monitor';
+      roomCode: string;
+      initialSensitivity?: SensitivityPreset;
+      initialNightMode?: boolean;
+      unlockPromise?: Promise<boolean>;
+    };
 
 interface CameraContainerProps {
   roomCode: string;
-  onEnd: () => void;
+  initialNightMode?: boolean;
+  onEnd: (roomCode: string) => void;
 }
 
-function CameraContainer({ roomCode, onEnd }: CameraContainerProps) {
+function CameraContainer({ roomCode, initialNightMode = false, onEnd }: CameraContainerProps) {
   const wakeLock = useWakeLock(true);
   const session = useCameraSession(roomCode, wakeLock.active);
+  const [nightMode, setNightMode] = useState(initialNightMode);
+  const sensitivityRef = useRef<SensitivityPreset>(session.sensitivity);
+  const micMutedRef = useRef(session.micMuted);
+  const restlessnessRef = useRef(new RestlessnessDetector());
+
+  useEffect(() => {
+    sensitivityRef.current = session.sensitivity;
+  }, [session.sensitivity]);
+
+  useEffect(() => {
+    micMutedRef.current = session.micMuted;
+    if (session.micMuted) {
+      restlessnessRef.current.reset();
+    }
+  }, [session.micMuted]);
+
+  useEffect(() => {
+    const stream = session.localStream;
+    cameraAudioEngine.connectStream(stream);
+    if (!stream) {
+      restlessnessRef.current.reset();
+      return () => {
+        cameraAudioEngine.disconnectStream();
+      };
+    }
+
+    const timer = window.setInterval(() => {
+      if (micMutedRef.current) return;
+      const db = cameraAudioEngine.sampleDb();
+      const thresholdDb = SENSITIVITY_THRESHOLDS[sensitivityRef.current].thresholdDb;
+      const result = restlessnessRef.current.update(db, thresholdDb, Date.now());
+      if (result.triggered) {
+        void triggerRoomPushAlert({
+          roomCode: session.roomCode,
+          level: result.peakDb,
+          timestamp: Date.now(),
+        });
+      }
+    }, CAMERA_AUDIO_SAMPLE_INTERVAL_MS);
+
+    return () => {
+      window.clearInterval(timer);
+      cameraAudioEngine.disconnectStream();
+    };
+  }, [session.localStream, session.roomCode]);
+
+  useEffect(() => {
+    saveActiveSession({
+      roomCode: session.roomCode,
+      role: 'camera',
+      sensitivity: session.sensitivity,
+      nightMode,
+    });
+  }, [session.roomCode, session.sensitivity, nightMode]);
+
+  const handleNightModeChange = useCallback((active: boolean) => {
+    setNightMode(active);
+    patchActiveSession({ nightMode: active });
+  }, []);
+
+  const handleEnd = useCallback(() => {
+    clearActiveSession();
+    clearReconnectToken(session.roomCode);
+    onEnd(session.roomCode);
+  }, [onEnd, session.roomCode]);
 
   return (
     <CameraScreen
@@ -36,6 +125,7 @@ function CameraContainer({ roomCode, onEnd }: CameraContainerProps) {
       pairingSecondsLeft={session.pairingWindowSecondsLeft}
       rttMs={session.rttMs}
       statusLabel={session.statusLabel}
+      isReconnecting={session.isReconnecting}
       onExtendPairing={session.reopenPairingWindow}
       micMuted={session.micMuted}
       onToggleMic={session.toggleMic}
@@ -44,40 +134,102 @@ function CameraContainer({ roomCode, onEnd }: CameraContainerProps) {
       }}
       wakeLockWarning={wakeLock.warning}
       errorMessage={session.cameraError}
-      onEnd={onEnd}
+      nightMode={nightMode}
+      onNightModeChange={handleNightModeChange}
+      onEnd={handleEnd}
     />
   );
 }
 
 interface MonitorContainerProps {
   roomCode: string;
+  initialSensitivity?: SensitivityPreset;
+  initialNightMode?: boolean;
   unlockPromise?: Promise<boolean>;
   onLeave: () => void;
 }
 
-function MonitorContainer({ roomCode, unlockPromise, onLeave }: MonitorContainerProps) {
+function MonitorContainer({
+  roomCode,
+  initialSensitivity = 'medium',
+  initialNightMode = false,
+  unlockPromise,
+  onLeave,
+}: MonitorContainerProps) {
   useWakeLock(true);
   const session = useMonitorSession(roomCode);
   const [audioDb, setAudioDb] = useState(0);
-  const [sensitivity, setSensitivity] = useState<SensitivityPreset>('medium');
+  const [sensitivity, setSensitivity] = useState<SensitivityPreset>(initialSensitivity);
+  const [nightMode, setNightMode] = useState(initialNightMode);
   const [soundAlertEnabled, setSoundAlertEnabled] = useState(true);
   const [signalLossAlarmEnabled, setSignalLossAlarmEnabled] = useState(true);
   const [needsAudioUnlock, setNeedsAudioUnlock] = useState(
     () => !sharedAudioEngine.isUnlocked(),
   );
+  const [pushStatus, setPushStatus] = useState<PushStatus>('disabled');
+  const [pushBusy, setPushBusy] = useState(false);
+  const [pushError, setPushError] = useState<string | null>(null);
   const sensitivityRef = useRef<SensitivityPreset>(sensitivity);
   const soundAlertEnabledRef = useRef(soundAlertEnabled);
   const trackerRef = useRef(new CryThresholdTracker(CRY_SUSTAIN_MS));
   const lastCryToneAtRef = useRef(0);
   const prevSignalLostRef = useRef(false);
+  const prevCameraOfflineRef = useRef(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    void getPushStatus().then((status) => {
+      if (!cancelled) setPushStatus(status);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const handleTogglePush = useCallback(() => {
+    setPushError(null);
+    setPushBusy(true);
+
+    if (pushStatus === 'enabled') {
+      void unsubscribeFromRoomPush(roomCode)
+        .then(() => getPushStatus())
+        .then((status) => setPushStatus(status))
+        .finally(() => setPushBusy(false));
+      return;
+    }
+
+    void subscribeToRoomPush(roomCode)
+      .then((res) => {
+        setPushStatus(res.status);
+        if (!res.ok && res.error) {
+          setPushError(res.error);
+        }
+      })
+      .finally(() => setPushBusy(false));
+  }, [pushStatus, roomCode]);
+
+  useEffect(() => {
+    saveActiveSession({
+      roomCode,
+      role: 'monitor',
+      sensitivity,
+      nightMode,
+    });
+  }, [roomCode, sensitivity, nightMode]);
 
   useEffect(() => {
     sensitivityRef.current = sensitivity;
-  }, [sensitivity]);
+    session.sendSensitivity(sensitivity);
+  }, [sensitivity, session.sendSensitivity]);
 
   useEffect(() => {
     soundAlertEnabledRef.current = soundAlertEnabled;
   }, [soundAlertEnabled]);
+
+  const handleNightModeChange = useCallback((active: boolean) => {
+    setNightMode(active);
+    patchActiveSession({ nightMode: active });
+  }, []);
 
   useEffect(() => {
     if (!unlockPromise || sharedAudioEngine.isUnlocked()) return;
@@ -112,6 +264,8 @@ function MonitorContainer({ roomCode, unlockPromise, onLeave }: MonitorContainer
 
   const handleLeave = useCallback(() => {
     sharedAudioEngine.disconnectStream();
+    void unsubscribeFromRoomPush(roomCode);
+    clearActiveSession();
     clearReconnectToken(roomCode);
     onLeave();
   }, [onLeave, roomCode]);
@@ -150,11 +304,16 @@ function MonitorContainer({ roomCode, unlockPromise, onLeave }: MonitorContainer
   }, [session.remoteStream]);
 
   useEffect(() => {
-    if (session.signalLost && !prevSignalLostRef.current && signalLossAlarmEnabled) {
+    if (
+      ((session.signalLost && !prevSignalLostRef.current) ||
+        (session.cameraOffline && !prevCameraOfflineRef.current)) &&
+      signalLossAlarmEnabled
+    ) {
       sharedAudioEngine.playAlertTone('signal-lost');
     }
     prevSignalLostRef.current = session.signalLost;
-  }, [session.signalLost, signalLossAlarmEnabled]);
+    prevCameraOfflineRef.current = session.cameraOffline;
+  }, [session.signalLost, session.cameraOffline, signalLossAlarmEnabled]);
 
   return (
     <MonitorScreen
@@ -167,6 +326,7 @@ function MonitorContainer({ roomCode, unlockPromise, onLeave }: MonitorContainer
       audioDb={audioDb}
       batteryPercent={session.cameraBatteryPercent}
       signalLost={session.signalLost}
+      cameraOffline={session.cameraOffline}
       errorMessage={session.errorMessage}
       sensitivity={sensitivity}
       onSensitivityChange={setSensitivity}
@@ -174,6 +334,12 @@ function MonitorContainer({ roomCode, unlockPromise, onLeave }: MonitorContainer
       onSoundAlertChange={setSoundAlertEnabled}
       signalLossAlarmEnabled={signalLossAlarmEnabled}
       onSignalLossAlarmChange={setSignalLossAlarmEnabled}
+      nightMode={nightMode}
+      onNightModeChange={handleNightModeChange}
+      pushStatus={pushStatus}
+      pushBusy={pushBusy}
+      pushError={pushError}
+      onTogglePush={handleTogglePush}
       onTestSound={handleTestAlertSound}
       onLeave={handleLeave}
     />
@@ -184,30 +350,97 @@ export default function App() {
   const [initialRoomCode] = useState(
     () => parseRoomCodeFromSearch(window.location.search) ?? '',
   );
-  const [route, setRoute] = useState<AppRoute>({ view: 'home' });
+  const [savedSession, setSavedSession] = useState<SavedSession | null>(() => getActiveSession());
+  const [route, setRoute] = useState<AppRoute>(() => {
+    const urlRoom = parseRoomCodeFromSearch(window.location.search);
+    if (urlRoom) {
+      return { view: 'monitor', roomCode: urlRoom };
+    }
+    const stored = getActiveSession();
+    if (stored?.role === 'monitor') {
+      return {
+        view: 'monitor',
+        roomCode: stored.roomCode,
+        initialSensitivity: stored.sensitivity,
+        initialNightMode: stored.nightMode,
+      };
+    }
+    return { view: 'home' };
+  });
 
   function handleStartCamera() {
-    setRoute({ view: 'camera', roomCode: generateRoomCode() });
+    void cameraAudioEngine.unlock();
+    const roomCode = generateRoomCode();
+    saveActiveSession({
+      roomCode,
+      role: 'camera',
+      sensitivity: 'medium',
+      nightMode: false,
+    });
+    setRoute({ view: 'camera', roomCode, initialNightMode: false });
   }
 
   function handleJoinMonitor(roomCode: string) {
     // Unlock Web Audio inside the user click gesture before switching screens (iOS Safari requirement)
     const unlockPromise = sharedAudioEngine.unlock();
+    saveActiveSession({
+      roomCode,
+      role: 'monitor',
+      sensitivity: 'medium',
+      nightMode: false,
+    });
     setRoute({ view: 'monitor', roomCode, unlockPromise });
   }
 
+  function handleResumeSession(session: SavedSession) {
+    if (session.role === 'camera') {
+      void cameraAudioEngine.unlock();
+      setRoute({
+        view: 'camera',
+        roomCode: session.roomCode,
+        initialNightMode: session.nightMode,
+      });
+      return;
+    }
+    const unlockPromise = sharedAudioEngine.unlock();
+    setRoute({
+      view: 'monitor',
+      roomCode: session.roomCode,
+      initialSensitivity: session.sensitivity,
+      initialNightMode: session.nightMode,
+      unlockPromise,
+    });
+  }
+
+  function handleDiscardSession() {
+    if (savedSession) {
+      clearReconnectToken(savedSession.roomCode);
+    }
+    clearActiveSession();
+    setSavedSession(null);
+  }
+
   function handleBackHome() {
+    setSavedSession(getActiveSession());
     setRoute({ view: 'home' });
   }
 
   if (route.view === 'camera') {
-    return <CameraContainer roomCode={route.roomCode} onEnd={handleBackHome} />;
+    return (
+      <CameraContainer
+        roomCode={route.roomCode}
+        initialNightMode={route.initialNightMode}
+        onEnd={handleBackHome}
+      />
+    );
   }
 
   if (route.view === 'monitor') {
     return (
       <MonitorContainer
         roomCode={route.roomCode}
+        initialSensitivity={route.initialSensitivity}
+        initialNightMode={route.initialNightMode}
         unlockPromise={route.unlockPromise}
         onLeave={handleBackHome}
       />
@@ -217,6 +450,9 @@ export default function App() {
   return (
     <HomeScreen
       initialRoomCode={initialRoomCode}
+      savedSession={savedSession}
+      onResumeSession={handleResumeSession}
+      onDiscardSession={handleDiscardSession}
       onStartCamera={handleStartCamera}
       onJoinMonitor={handleJoinMonitor}
     />

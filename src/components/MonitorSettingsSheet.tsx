@@ -1,4 +1,5 @@
-import { BellRing, LogOut, X } from 'lucide-react';
+import { BellRing, LogOut, Smartphone, X } from 'lucide-react';
+import type { PushStatus } from '../services/push/pushClient';
 
 interface MonitorSettingsSheetProps {
   open: boolean;
@@ -6,10 +7,23 @@ interface MonitorSettingsSheetProps {
   onRoomLabelChange: (label: string) => void;
   signalLossAlarmEnabled: boolean;
   onSignalLossAlarmChange: (enabled: boolean) => void;
+  pushStatus?: PushStatus;
+  pushBusy?: boolean;
+  pushError?: string | null;
+  onTogglePush?: () => void;
   onTestSound: () => void;
   onLeaveRoom: () => void;
   onClose: () => void;
 }
+
+const PUSH_STATUS_LABELS: Record<PushStatus, string> = {
+  enabled: 'Ativadas para esta sala',
+  disabled: 'Desativadas',
+  denied: 'Bloqueadas no navegador',
+  'requires-ios-install': 'Requer adicionar à Tela de Início no iOS',
+  unsupported: 'Não suportado neste navegador',
+  unconfigured: 'Não configurado neste ambiente',
+};
 
 export function MonitorSettingsSheet({
   open,
@@ -17,11 +31,19 @@ export function MonitorSettingsSheet({
   onRoomLabelChange,
   signalLossAlarmEnabled,
   onSignalLossAlarmChange,
+  pushStatus = 'disabled',
+  pushBusy = false,
+  pushError = null,
+  onTogglePush,
   onTestSound,
   onLeaveRoom,
   onClose,
 }: MonitorSettingsSheetProps) {
   if (!open) return null;
+
+  const canTogglePush =
+    Boolean(onTogglePush) &&
+    (pushStatus === 'enabled' || pushStatus === 'disabled');
 
   return (
     <div
@@ -71,6 +93,39 @@ export function MonitorSettingsSheet({
               className="h-5 w-5 accent-accent-lavender"
             />
           </label>
+
+          {onTogglePush && (
+            <div className="rounded-2xl border border-border-subtle bg-bg-surface-soft px-4 py-3">
+              <div className="flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <span className="flex items-center gap-1.5 text-sm font-semibold">
+                    <Smartphone className="h-4 w-4 shrink-0 text-accent-peach" aria-hidden="true" />
+                    Notificações Push (app fechado)
+                  </span>
+                  <span className="mt-0.5 block text-xs text-text-secondary">
+                    {PUSH_STATUS_LABELS[pushStatus]}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  disabled={!canTogglePush || pushBusy}
+                  onClick={onTogglePush}
+                  className={`min-h-10 shrink-0 rounded-full px-3.5 text-xs font-bold transition ${
+                    pushStatus === 'enabled'
+                      ? 'bg-accent-lavender text-on-primary'
+                      : 'border border-outline/30 bg-bg-deep text-text-primary hover:bg-surface-hover'
+                  } disabled:cursor-not-allowed disabled:opacity-50`}
+                >
+                  {pushBusy ? 'Salvando...' : pushStatus === 'enabled' ? 'Desativar' : 'Ativar'}
+                </button>
+              </div>
+              {pushError && (
+                <p className="mt-2 text-xs font-semibold text-accent-rose" role="alert">
+                  {pushError}
+                </p>
+              )}
+            </div>
+          )}
 
           <button
             type="button"

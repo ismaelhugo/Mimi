@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { BadgeTone } from '../components/StatusBadge';
+import type { SensitivityPreset } from '../components/VuMeterArc';
 import {
   getValidReconnectToken,
   saveReconnectToken,
@@ -16,6 +17,8 @@ import { buildIceServers, hasTurnServer } from '../services/webrtc/iceConfig';
 import { ReconnectController } from '../services/webrtc/reconnectController';
 
 const STATS_POLL_MS = 3000;
+const CAMERA_OFFLINE_GRACE_MS = 4000;
+const TELEMETRY_HEARTBEAT_TIMEOUT_MS = 15_000;
 const DATA_CHANNEL_LABEL = 'mimi-telemetry';
 
 function createPeerId(prefix: string): string {
@@ -43,7 +46,9 @@ export interface MonitorSessionState {
   statusTone: BadgeTone;
   errorMessage: string | null;
   signalLost: boolean;
+  cameraOffline: boolean;
   cameraBatteryPercent: number | null;
+  sendSensitivity: (sensitivity: SensitivityPreset) => void;
 }
 
 export function useMonitorSession(roomCode: string): MonitorSessionState {
@@ -52,6 +57,7 @@ export function useMonitorSession(roomCode: string): MonitorSessionState {
   const [statusTone, setStatusTone] = useState<BadgeTone>('warn');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [signalLost, setSignalLost] = useState(false);
+  const [cameraOffline, setCameraOffline] = useState(false);
   const [cameraBatteryPercent, setCameraBatteryPercent] = useState<number | null>(null);
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -59,14 +65,39 @@ export function useMonitorSession(roomCode: string): MonitorSessionState {
   const adapterRef = useRef<SignalingAdapter | null>(null);
   const cameraPeerIdRef = useRef<string | null>(null);
   const peerIdRef = useRef<string>(createPeerId('mon'));
+  const desiredSensitivityRef = useRef<SensitivityPreset>('medium');
+
+  const sendSensitivity = useCallback((sensitivity: SensitivityPreset) => {
+    desiredSensitivityRef.current = sensitivity;
+    const adapter = adapterRef.current;
+    if (!adapter) return;
+    void adapter
+      .send({
+        type: 'sensitivity-sync',
+        from: peerIdRef.current,
+        to: cameraPeerIdRef.current ?? undefined,
+        sensitivity,
+      })
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     let disposed = false;
     let connected = false;
     let rejected = false;
+    let hasSeenCamera = false;
+    let lastTelemetryAt = 0;
+    let cameraOfflineTimer: ReturnType<typeof setTimeout> | null = null;
     let pendingCandidates: RTCIceCandidateInit[] = [];
     const iceServers = buildIceServers();
     const peerId = peerIdRef.current;
+
+    const clearCameraOfflineTimer = () => {
+      if (cameraOfflineTimer !== null) {
+        clearTimeout(cameraOfflineTimer);
+        cameraOfflineTimer = null;
+      }
+    };
 
     const sendJoinRequest = async (adapter: SignalingAdapter) => {
       if (disposed) return;
@@ -75,6 +106,15 @@ export function useMonitorSession(roomCode: string): MonitorSessionState {
         type: 'join-request',
         from: peerId,
         reconnectToken,
+      });
+    };
+
+    const sendIceRestartRequest = async (adapter: SignalingAdapter) => {
+      if (disposed || !cameraPeerIdRef.current) return;
+      await adapter.send({
+        type: 'ice-restart-request',
+        from: peerId,
+        to: cameraPeerIdRef.current,
       });
     };
 
@@ -92,12 +132,17 @@ export function useMonitorSession(roomCode: string): MonitorSessionState {
     };
 
     const reconnect = new ReconnectController({
-      onRetry: () => {
+      onRetry: (attempt) => {
         if (disposed) return;
         const adapter = adapterRef.current;
-        if (adapter) {
-          setStatusLabel('Reconectando...');
-          setStatusTone('warn');
+        if (!adapter) return;
+
+        setStatusLabel('Reconectando...');
+        setStatusTone('warn');
+
+        if (attempt === 1 && pcRef.current && cameraPeerIdRef.current) {
+          void sendIceRestartRequest(adapter).catch(() => {});
+        } else {
           void sendJoinRequest(adapter).catch(() => {});
         }
       },
@@ -111,6 +156,7 @@ export function useMonitorSession(roomCode: string): MonitorSessionState {
 
     const handleTelemetry = (payload: Partial<TelemetryPayload>) => {
       if (disposed) return;
+      lastTelemetryAt = Date.now();
       if (typeof payload.batteryPercent === 'number') {
         setCameraBatteryPercent(payload.batteryPercent);
       }
@@ -119,6 +165,35 @@ export function useMonitorSession(roomCode: string): MonitorSessionState {
     const adapter = createSignalingAdapter(roomCode);
     adapterRef.current = adapter;
 
+    const unsubscribePresence = adapter.onPresenceChange((peers) => {
+      if (disposed) return;
+      const cameraPresent = peers.some((peer) => peer.role === 'camera');
+      if (cameraPresent) {
+        hasSeenCamera = true;
+        clearCameraOfflineTimer();
+        setCameraOffline((prev) => {
+          if (prev) {
+            setStatusLabel('Reconectando...');
+            setStatusTone('warn');
+            void sendJoinRequest(adapter).catch(() => {});
+          }
+          return false;
+        });
+        return;
+      }
+
+      if (hasSeenCamera && cameraOfflineTimer === null) {
+        cameraOfflineTimer = setTimeout(() => {
+          cameraOfflineTimer = null;
+          if (disposed) return;
+          setCameraOffline(true);
+          setSignalLost(true);
+          setStatusLabel('Câmera desconectada');
+          setStatusTone('alert');
+        }, CAMERA_OFFLINE_GRACE_MS);
+      }
+    });
+
     const handleMessage = async (msg: SignalingMessage) => {
       if (disposed || msg.from === peerId) return;
       if (msg.to && msg.to !== peerId) return;
@@ -126,9 +201,20 @@ export function useMonitorSession(roomCode: string): MonitorSessionState {
       switch (msg.type) {
         case 'join-accepted': {
           rejected = false;
+          hasSeenCamera = true;
+          clearCameraOfflineTimer();
+          setCameraOffline(false);
           cameraPeerIdRef.current = msg.from;
           saveReconnectToken(roomCode, msg.reconnectToken);
           setErrorMessage(null);
+          void adapter
+            .send({
+              type: 'sensitivity-sync',
+              from: peerId,
+              to: msg.from,
+              sensitivity: desiredSensitivityRef.current,
+            })
+            .catch(() => {});
           break;
         }
         case 'join-rejected': {
@@ -141,6 +227,9 @@ export function useMonitorSession(roomCode: string): MonitorSessionState {
         case 'offer': {
           if (typeof RTCPeerConnection === 'undefined') return;
           rejected = false;
+          hasSeenCamera = true;
+          clearCameraOfflineTimer();
+          setCameraOffline(false);
           cameraPeerIdRef.current = msg.from;
           closePeerConnection();
 
@@ -195,6 +284,8 @@ export function useMonitorSession(roomCode: string): MonitorSessionState {
             const state = pc.connectionState;
             if (state === 'connected') {
               reconnect.markConnected();
+              clearCameraOfflineTimer();
+              setCameraOffline(false);
               setSignalLost(false);
               setErrorMessage(null);
               setStatusLabel('P2P Local');
@@ -327,6 +418,13 @@ export function useMonitorSession(roomCode: string): MonitorSessionState {
     const statsTimer = setInterval(() => {
       if (disposed) return;
       const pc = pcRef.current;
+      if (
+        lastTelemetryAt > 0 &&
+        Date.now() - lastTelemetryAt > TELEMETRY_HEARTBEAT_TIMEOUT_MS &&
+        (!pc || pc.connectionState !== 'connected')
+      ) {
+        reconnect.markDisconnected();
+      }
       if (!pc || pc.connectionState !== 'connected' || typeof pc.getStats !== 'function') {
         return;
       }
@@ -344,11 +442,51 @@ export function useMonitorSession(roomCode: string): MonitorSessionState {
         });
     }, STATS_POLL_MS);
 
+    const handleOffline = () => {
+      if (disposed) return;
+      setStatusLabel('Reconectando...');
+      setStatusTone('warn');
+      reconnect.markDisconnected();
+    };
+
+    const triggerRecovery = () => {
+      if (disposed || !connected) return;
+      const pc = pcRef.current;
+      if (!pc || pc.connectionState !== 'connected') {
+        setStatusLabel('Reconectando...');
+        setStatusTone('warn');
+        if (pc && cameraPeerIdRef.current) {
+          void sendIceRestartRequest(adapter).catch(() => {});
+        } else {
+          void sendJoinRequest(adapter).catch(() => {});
+        }
+      }
+    };
+
+    const handleOnline = () => {
+      triggerRecovery();
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        triggerRecovery();
+      }
+    };
+
+    window.addEventListener('offline', handleOffline);
+    window.addEventListener('online', handleOnline);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
     return () => {
       disposed = true;
+      window.removeEventListener('offline', handleOffline);
+      window.removeEventListener('online', handleOnline);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      clearCameraOfflineTimer();
       clearInterval(joinRetryTimer);
       clearInterval(statsTimer);
       reconnect.dispose();
+      unsubscribePresence();
       unsubscribeMessage();
       closePeerConnection();
       adapterRef.current = null;
@@ -366,6 +504,8 @@ export function useMonitorSession(roomCode: string): MonitorSessionState {
     statusTone,
     errorMessage,
     signalLost,
+    cameraOffline,
     cameraBatteryPercent,
+    sendSensitivity,
   };
 }

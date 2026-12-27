@@ -24,12 +24,15 @@ interface CameraScreenProps {
   pairingSecondsLeft?: number;
   rttMs?: number | null;
   statusLabel?: string;
+  isReconnecting?: boolean;
   onExtendPairing?: () => void;
   micMuted?: boolean;
   onToggleMic?: () => void;
   onFlipCamera?: () => void;
   wakeLockWarning?: string | null;
   errorMessage?: string | null;
+  nightMode?: boolean;
+  onNightModeChange?: (active: boolean) => void;
   onEnd: () => void;
 }
 
@@ -48,17 +51,72 @@ export function CameraScreen({
   pairingSecondsLeft = 300,
   rttMs = null,
   statusLabel,
+  isReconnecting = false,
   onExtendPairing,
   micMuted = false,
   onToggleMic,
   onFlipCamera,
   wakeLockWarning = null,
   errorMessage = null,
+  nightMode,
+  onNightModeChange,
   onEnd,
 }: CameraScreenProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
-  const [oledActive, setOledActive] = useState(false);
+  const [localOledActive, setLocalOledActive] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [confirmEnd, setConfirmEnd] = useState(false);
+  const confirmEndTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const oledActive = nightMode ?? localOledActive;
+
+  function setOledActive(next: boolean) {
+    if (onNightModeChange) {
+      onNightModeChange(next);
+    } else {
+      setLocalOledActive(next);
+    }
+  }
+
+  useEffect(() => {
+    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => {
+      window.removeEventListener('beforeunload', handleBeforeUnload);
+    };
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (confirmEndTimerRef.current !== null) {
+        clearTimeout(confirmEndTimerRef.current);
+      }
+    };
+  }, []);
+
+  function handleEndClick() {
+    if (confirmEnd) {
+      if (confirmEndTimerRef.current !== null) {
+        clearTimeout(confirmEndTimerRef.current);
+        confirmEndTimerRef.current = null;
+      }
+      setConfirmEnd(false);
+      onEnd();
+      return;
+    }
+
+    setConfirmEnd(true);
+    if (confirmEndTimerRef.current !== null) {
+      clearTimeout(confirmEndTimerRef.current);
+    }
+    confirmEndTimerRef.current = setTimeout(() => {
+      setConfirmEnd(false);
+      confirmEndTimerRef.current = null;
+    }, 4000);
+  }
 
   useEffect(() => {
     const videoEl = videoRef.current;
@@ -79,16 +137,20 @@ export function CameraScreen({
 
   const badgeTone: BadgeTone = errorMessage
     ? 'alert'
-    : connectedMonitors > 0
-      ? 'calm'
-      : 'warn';
+    : isReconnecting
+      ? 'warn'
+      : connectedMonitors > 0
+        ? 'calm'
+        : 'warn';
   const badgeLabel =
     statusLabel ??
     (errorMessage
       ? 'Erro'
-      : connectedMonitors > 0
-        ? `Transmitindo · P2P Local`
-        : 'Aguardando monitor');
+      : isReconnecting
+        ? 'Reconectando...'
+        : connectedMonitors > 0
+          ? `Transmitindo · P2P Local`
+          : 'Aguardando monitor');
 
   async function handleCopyLink() {
     const link = buildRoomLink(window.location.origin, roomCode);
@@ -263,20 +325,27 @@ export function CameraScreen({
           <div className="flex flex-col items-center gap-1">
             <button
               type="button"
-              onClick={onEnd}
-              aria-label="Encerrar sessão"
-              className="flex h-12 w-12 items-center justify-center rounded-full bg-accent-rose text-on-primary-container transition-opacity duration-[180ms] hover:opacity-90"
+              onClick={handleEndClick}
+              aria-label={confirmEnd ? 'Confirmar encerramento da sessão' : 'Encerrar sessão'}
+              className={`flex h-12 w-12 items-center justify-center rounded-full transition-all duration-[180ms] hover:opacity-90 ${
+                confirmEnd
+                  ? 'bg-accent-rose text-on-primary-container ring-2 ring-accent-lavender-soft ring-offset-2 ring-offset-bg-deep'
+                  : 'bg-accent-rose text-on-primary-container'
+              }`}
             >
               <PhoneOff className="h-[22px] w-[22px]" aria-hidden="true" />
             </button>
-            <span className="text-[12px] leading-[16px] font-bold text-accent-rose">Encerrar</span>
+            <span className="text-[12px] leading-[16px] font-bold text-accent-rose">
+              {confirmEnd ? 'Confirmar' : 'Encerrar'}
+            </span>
           </div>
         </footer>
       </div>
 
       <OledOverlay
         active={oledActive}
-        message="Modo Noturno ativo · Toque em qualquer lugar para acender"
+        requireDoubleTap
+        message="Modo Noturno ativo · Toque duas vezes para acender"
         onDismiss={() => setOledActive(false)}
       />
     </main>

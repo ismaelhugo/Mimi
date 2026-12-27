@@ -67,4 +67,26 @@ describe('OledOverlay', () => {
     );
     expect(onDismiss).toHaveBeenCalledTimes(1);
   });
+
+  it('requires double tap to dismiss when requireDoubleTap is true', () => {
+    const onDismiss = vi.fn();
+    render(
+      <OledOverlay
+        active
+        requireDoubleTap
+        message="Modo Noturno ativo"
+        onDismiss={onDismiss}
+      />,
+    );
+
+    const overlay = screen.getByRole('button', { name: /modo noturno ativo/i });
+    fireEvent.click(overlay);
+    expect(onDismiss).not.toHaveBeenCalled();
+    expect(
+      screen.getByRole('button', { name: /toque novamente para sair do modo noturno/i }),
+    ).toBeInTheDocument();
+
+    fireEvent.click(overlay);
+    expect(onDismiss).toHaveBeenCalledTimes(1);
+  });
 });

@@ -1,16 +1,23 @@
 import { useRef, useState, type FormEvent } from 'react';
-import { ChevronRight, Ear, ShieldCheck, Video, Wifi } from 'lucide-react';
+import { ChevronRight, Ear, LogOut, RotateCcw, ShieldCheck, Video, Wifi } from 'lucide-react';
 import { MimiLogo } from '../components/MimiLogo';
 import { formatRoomCode, isValidRoomCode, sanitizeRoomCode } from '../lib/roomCode';
+import type { SavedSession } from '../lib/sessionStorage';
 
 interface HomeScreenProps {
   initialRoomCode?: string;
+  savedSession?: SavedSession | null;
+  onResumeSession?: (session: SavedSession) => void;
+  onDiscardSession?: () => void;
   onStartCamera: () => void;
   onJoinMonitor: (roomCode: string) => void;
 }
 
 export function HomeScreen({
   initialRoomCode = '',
+  savedSession = null,
+  onResumeSession,
+  onDiscardSession,
   onStartCamera,
   onJoinMonitor,
 }: HomeScreenProps) {
@@ -76,6 +83,42 @@ export function HomeScreen({
 
         {/* Cartões de Seleção de Modo + Pareamento Rápido */}
         <div className="flex flex-col gap-4">
+          {savedSession && onResumeSession && (
+            <article
+              aria-label="Sessão anterior salva"
+              className="flex flex-col gap-3 rounded-[24px] border border-accent-lavender/35 bg-bg-surface p-4"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="text-[12px] leading-[16px] font-bold tracking-[0.3px] text-accent-gold">
+                    Sessão anterior · {savedSession.role === 'camera' ? 'Câmera' : 'Monitor'}
+                  </p>
+                  <p className="tabular-nums text-[16px] leading-[22px] font-bold text-text-primary">
+                    Sala {formatRoomCode(savedSession.roomCode)}
+                  </p>
+                </div>
+                {onDiscardSession && (
+                  <button
+                    type="button"
+                    onClick={onDiscardSession}
+                    className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full border border-outline/30 bg-bg-deep/60 px-3 text-[12px] font-bold text-text-secondary transition hover:text-accent-rose"
+                  >
+                    <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+                    Sair da sala
+                  </button>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => onResumeSession(savedSession)}
+                className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-accent-lavender px-4 py-2.5 text-[15px] font-bold text-on-primary transition-opacity duration-[180ms] hover:opacity-90"
+              >
+                <RotateCcw className="h-4 w-4" aria-hidden="true" />
+                Retomar sala {formatRoomCode(savedSession.roomCode)}
+              </button>
+            </article>
+          )}
+
           <section aria-label="Escolha o modo do dispositivo" className="grid grid-cols-1 gap-4">
             <button
               type="button"

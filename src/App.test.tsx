@@ -1,9 +1,14 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import App from './App';
+import { saveActiveSession } from './lib/sessionStorage';
 
 describe('App navigation shell', () => {
-  it('renders Home screen in PT-BR, navigates to Camera, and ends back to Home', () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  it('renders Home screen in PT-BR, navigates to Camera, and requires 2-tap end back to Home', () => {
     render(<App />);
     expect(screen.getByText(/modo câmera \(bebê\)/i)).toBeInTheDocument();
     expect(screen.getByText(/modo monitor \(pais\)/i)).toBeInTheDocument();
@@ -11,7 +16,14 @@ describe('App navigation shell', () => {
     fireEvent.click(screen.getByRole('button', { name: /modo câmera \(bebê\)/i }));
     expect(screen.getByRole('button', { name: /modo noturno \(tela preta\)/i })).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: /encerrar/i }));
+    // First tap asks for confirmation
+    fireEvent.click(screen.getByRole('button', { name: /encerrar sessão/i }));
+    expect(
+      screen.getByRole('button', { name: /confirmar encerramento da sessão/i }),
+    ).toBeInTheDocument();
+
+    // Second tap ends session back to Home
+    fireEvent.click(screen.getByRole('button', { name: /confirmar encerramento da sessão/i }));
     expect(screen.getByText(/modo câmera \(bebê\)/i)).toBeInTheDocument();
   });
 
@@ -23,5 +35,33 @@ describe('App navigation shell', () => {
     fireEvent.click(screen.getByRole('button', { name: /conectar à sala/i }));
     expect(screen.getByText(/nível de áudio \(vu meter\)/i)).toBeInTheDocument();
     expect(screen.getByText(/#482-193/)).toBeInTheDocument();
+  });
+
+  it('offers 1-tap resume for saved camera session and allows discarding', () => {
+    saveActiveSession({
+      roomCode: '777888',
+      role: 'camera',
+      sensitivity: 'medium',
+      nightMode: false,
+    });
+
+    render(<App />);
+    expect(screen.getByRole('button', { name: /retomar sala 777-888/i })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /sair da sala/i }));
+    expect(screen.queryByRole('button', { name: /retomar sala 777-888/i })).not.toBeInTheDocument();
+  });
+
+  it('auto-reconnects into Monitor when last saved session is monitor', () => {
+    saveActiveSession({
+      roomCode: '333444',
+      role: 'monitor',
+      sensitivity: 'high',
+      nightMode: false,
+    });
+
+    render(<App />);
+    expect(screen.getByText(/nível de áudio \(vu meter\)/i)).toBeInTheDocument();
+    expect(screen.getByText(/#333-444/)).toBeInTheDocument();
   });
 });

@@ -56,6 +56,17 @@ export type SignalingMessage =
       candidate: RTCIceCandidateInit;
     }
   | {
+      type: 'ice-restart-request';
+      from: string;
+      to?: string;
+    }
+  | {
+      type: 'sensitivity-sync';
+      from: string;
+      to?: string;
+      sensitivity: 'low' | 'medium' | 'high';
+    }
+  | {
       type: 'telemetry';
       from: string;
       to?: string;
